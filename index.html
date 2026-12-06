@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#B71C1C">
+  <meta name="description" content="HelpNow - Elderly Emergency SOS App. One-tap emergency alert with live GPS location, medical card, and emergency contacts.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="HelpNow">
+
+  <title>HelpNow — Emergency SOS</title>
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- Screen-reader live region for urgent announcements -->
+  <div id="sr-announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+
+  <!-- Top App Bar -->
+  <header class="app-header" role="banner">
+    <div class="header-inner">
+      <div class="brand-group">
+        <button id="btn-header-back" class="btn-header-back hidden" type="button" aria-label="Back to Home">
+          <span aria-hidden="true">←</span>
+          <span data-i18n="common.back">Back</span>
+        </button>
+        <div class="brand-title-wrap" id="brand-title-wrap">
+          <img src="./icons/icon-192.png" alt="" class="brand-logo" width="36" height="36">
+          <span class="brand-name">HelpNow</span>
+        </div>
+      </div>
+
+      <!-- Always-accessible Language Switcher -->
+      <div class="lang-switcher" role="group" aria-label="Language">
+        <button type="button" class="lang-btn" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" class="lang-btn" data-lang="kn" aria-pressed="false">ಕನ್ನಡ</button>
+        <button type="button" class="lang-btn" data-lang="hi" aria-pressed="false">हिन्दी</button>
+      </div>
+    </div>
+
+    <!-- Active Test Mode Banner -->
+    <div id="test-mode-banner" class="test-mode-banner hidden" role="status">
+      <span data-i18n="banners.testModeActive">TEST MODE ON — Alerts are practice only</span>
+    </div>
+
+    <!-- PWA Install Prompt Banner -->
+    <div id="install-banner" class="install-banner hidden" role="region" aria-label="Install app">
+      <span class="install-banner-text" data-i18n="banners.installPrompt">Add HelpNow to your Home Screen for quick access</span>
+      <div class="install-banner-actions">
+        <button id="btn-install-app" type="button" class="btn btn-primary btn-compact" data-i18n="banners.installBtn">Install</button>
+        <button id="btn-dismiss-install" type="button" class="btn btn-secondary btn-compact" data-i18n="common.close">Close</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Area -->
+  <main id="main-content" class="main-content" tabindex="-1">
+
+    <!-- ==================== 1. HOME SCREEN ==================== -->
+    <section id="screen-home" class="screen screen-home" aria-labelledby="home-heading">
+      <h1 id="home-heading" class="sr-only" data-i18n="home.title">HelpNow Home</h1>
+
+      <div class="home-sos-wrap">
+        <button id="btn-sos" type="button" class="sos-button" aria-label="Send Emergency SOS">
+          <span class="sos-ring" aria-hidden="true"></span>
+          <span class="sos-label" data-i18n="home.sosLabel">SOS</span>
+          <span class="sos-sublabel" data-i18n="home.sosSub">TAP FOR HELP</span>
+        </button>
+      </div>
+
+      <div class="home-actions">
+        <a id="btn-call-112" href="tel:112" class="btn btn-call-112" aria-label="Call 112 Emergency Helpline">
+          <span class="btn-icon" aria-hidden="true">📞</span>
+          <span data-i18n="home.call112">Call 112</span>
+        </a>
+
+        <nav class="home-nav-grid" aria-label="Main Menu">
+          <button type="button" class="btn btn-nav" data-nav="profile">
+            <span class="btn-icon" aria-hidden="true">🪪</span>
+            <span data-i18n="nav.profile">Medical Info</span>
+          </button>
+          <button type="button" class="btn btn-nav" data-nav="contacts">
+            <span class="btn-icon" aria-hidden="true">👥</span>
+            <span data-i18n="nav.contacts">Contacts</span>
+          </button>
+          <button type="button" class="btn btn-nav" data-nav="settings">
+            <span class="btn-icon" aria-hidden="true">⚙️</span>
+            <span data-i18n="nav.settings">Settings</span>
+          </button>
+        </nav>
+
+        <p class="disclaimer-note" data-i18n="common.disclaimer">
+          HelpNow supports but does not replace calling 112.
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== 2A. SOS COUNTDOWN SCREEN ==================== -->
+    <section id="screen-sos-countdown" class="screen screen-countdown hidden" aria-labelledby="countdown-heading">
+      <div id="countdown-test-badge" class="pill-badge pill-warning hidden" data-i18n="sos.testBadge">TEST MODE</div>
+      <h1 id="countdown-heading" class="screen-title text-center" data-i18n="sos.countdownTitle">Sending SOS Alert In</h1>
+
+      <div class="countdown-circle" aria-live="polite" aria-atomic="true">
+        <span id="countdown-number" class="countdown-number">5</span>
+        <span class="countdown-unit" data-i18n="sos.seconds">seconds</span>
+      </div>
+
+      <p class="countdown-hint text-center" data-i18n="sos.countdownHint">
+        If you pressed by mistake, tap CANCEL below.
+      </p>
+
+      <button id="btn-cancel-sos" type="button" class="btn btn-cancel-sos">
+        <span data-i18n="sos.cancelBtn">CANCEL</span>
+      </button>
+    </section>
+
+    <!-- ==================== 2B. SOS SEND / ACTION SCREEN ==================== -->
+    <section id="screen-sos-send" class="screen screen-sos-send hidden" aria-labelledby="sos-send-heading">
+      <div id="sos-send-test-badge" class="pill-badge pill-warning hidden" data-i18n="sos.testBadge">TEST MODE — NOT A REAL EMERGENCY</div>
+      <h1 id="sos-send-heading" class="screen-title" data-i18n="sos.readyTitle">Send Your Alert</h1>
+
+      <!-- Location Status Box -->
+      <div id="location-status-box" class="status-box status-loading" role="status" aria-live="polite">
+        <p id="location-status-text" class="status-text" data-i18n="sos.gettingLocation">Getting your live GPS location...</p>
+        <div id="location-error-actions" class="location-error-actions hidden">
+          <button id="btn-retry-location" type="button" class="btn btn-secondary" data-i18n="sos.retryLocation">Try GPS Again</button>
+        </div>
+      </div>
+
+      <!-- Composed Emergency Message Preview -->
+      <div class="card message-card">
+        <h2 class="card-heading" data-i18n="sos.messagePreviewTitle">Alert Message</h2>
+        <p id="sos-message-preview" class="message-preview" aria-live="polite"></p>
+      </div>
+
+      <!-- Contact Send Buttons -->
+      <div id="sos-contacts-actions" class="sos-contacts-actions"></div>
+
+      <!-- No Contacts Fallback -->
+      <div id="sos-no-contacts" class="card warning-card hidden">
+        <p data-i18n="sos.noContactsHint">No emergency contacts saved yet. Use Share or Call 112 below, or add contacts.</p>
+        <button type="button" class="btn btn-secondary" data-nav="contacts" data-i18n="sos.addContactsNow">Add Emergency Contacts</button>
+      </div>
+
+      <!-- Web Share & Copy & 112 -->
+      <div class="sos-extra-actions">
+        <button id="btn-web-share" type="button" class="btn btn-primary hidden">
+          <span aria-hidden="true">📤</span>
+          <span data-i18n="sos.shareVia">Share via...</span>
+        </button>
+
+        <button id="btn-copy-message" type="button" class="btn btn-secondary">
+          <span aria-hidden="true">📋</span>
+          <span data-i18n="sos.copyMessage">Copy Message</span>
+        </button>
+
+        <a href="tel:112" class="btn btn-call-112">
+          <span aria-hidden="true">📞</span>
+          <span data-i18n="home.call112">Call 112</span>
+        </a>
+
+        <button id="btn-sos-done" type="button" class="btn btn-outline" data-i18n="sos.doneHome">Back to Home</button>
+      </div>
+
+      <p class="disclaimer-note" data-i18n="common.disclaimer">
+        HelpNow supports but does not replace calling 112.
+      </p>
+    </section>
+
+    <!-- ==================== 3. MEDICAL INFO CARD SCREEN ==================== -->
+    <section id="screen-profile" class="screen hidden" aria-labelledby="profile-heading">
+      <h1 id="profile-heading" class="screen-title" data-i18n="profile.title">Medical Info Card</h1>
+
+      <button id="btn-show-responders" type="button" class="btn btn-responder-open">
+        <span aria-hidden="true">🏥</span>
+        <span data-i18n="profile.showToResponders">Show to Responders (Full Screen)</span>
+      </button>
+
+      <div id="profile-saved-banner" class="status-box status-success hidden" role="status">
+        <p class="status-text" data-i18n="profile.savedSuccess">Medical information saved on this device.</p>
+      </div>
+
+      <form id="profile-form" class="form-stack" novalidate>
+        <div class="form-group">
+          <label for="med-fullName" data-i18n="profile.fullName">Full Name</label>
+          <input id="med-fullName" name="fullName" type="text" autocomplete="name" data-i18n-placeholder="profile.fullNamePh" placeholder="e.g., Ramesh Rao">
+        </div>
+
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="med-age" data-i18n="profile.age">Age</label>
+            <input id="med-age" name="age" type="number" inputmode="numeric" min="1" max="125" placeholder="72">
+          </div>
+
+          <div class="form-group">
+            <label for="med-bloodGroup" data-i18n="profile.bloodGroup">Blood Group</label>
+            <select id="med-bloodGroup" name="bloodGroup">
+              <option value="" data-i18n="profile.selectBlood">Select</option>
+              <option value="A+">A+</option>
+              <option value="A-">A-</option>
+              <option value="B+">B+</option>
+              <option value="B-">B-</option>
+              <option value="AB+">AB+</option>
+              <option value="AB-">AB-</option>
+              <option value="O+">O+</option>
+              <option value="O-">O-</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="med-conditions" data-i18n="profile.conditions">Medical Conditions</label>
+          <textarea id="med-conditions" name="conditions" rows="2" data-i18n-placeholder="profile.conditionsPh" placeholder="e.g., Diabetes, High BP, Heart condition"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="med-allergies" data-i18n="profile.allergies">Allergies</label>
+          <textarea id="med-allergies" name="allergies" rows="2" data-i18n-placeholder="profile.allergiesPh" placeholder="e.g., Penicillin, Sulfa drugs, Peanuts"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="med-medicines" data-i18n="profile.medicines">Current Medicines</label>
+          <textarea id="med-medicines" name="medicines" rows="2" data-i18n-placeholder="profile.medicinesPh" placeholder="e.g., Metformin 500mg, Amlodipine 5mg"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="med-doctorName" data-i18n="profile.doctorName">Doctor Name</label>
+          <input id="med-doctorName" name="doctorName" type="text" data-i18n-placeholder="profile.doctorNamePh" placeholder="e.g., Dr. Kavita Sharma">
+        </div>
+
+        <div class="form-group">
+          <label for="med-doctorPhone" data-i18n="profile.doctorPhone">Doctor Phone</label>
+          <input id="med-doctorPhone" name="doctorPhone" type="tel" inputmode="tel" placeholder="+91 98765 43210">
+        </div>
+
+        <div class="form-group">
+          <label for="med-address" data-i18n="profile.address">Home Address</label>
+          <textarea id="med-address" name="address" rows="3" data-i18n-placeholder="profile.addressPh" placeholder="House number, street, landmark, city"></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" data-i18n="profile.saveBtn">Save Medical Info</button>
+      </form>
+    </section>
+
+    <!-- ==================== 3B. RESPONDER FULL-SCREEN VIEW ==================== -->
+    <section id="screen-responder" class="screen screen-responder hidden" aria-labelledby="responder-heading">
+      <div class="responder-header">
+        <h1 id="responder-heading" class="responder-title" data-i18n="responder.title">MEDICAL EMERGENCY ID</h1>
+        <button id="btn-close-responder" type="button" class="btn btn-cancel-responder" data-i18n="common.close">Close</button>
+      </div>
+
+      <div id="responder-content" class="responder-content"></div>
+
+      <button id="btn-close-responder-bottom" type="button" class="btn btn-secondary" data-i18n="common.close">Close</button>
+    </section>
+
+    <!-- ==================== 4. EMERGENCY CONTACTS SCREEN ==================== -->
+    <section id="screen-contacts" class="screen hidden" aria-labelledby="contacts-heading">
+      <div class="screen-header-row">
+        <h1 id="contacts-heading" class="screen-title" data-i18n="contacts.title">Emergency Contacts</h1>
+        <span id="contacts-count-badge" class="pill-badge">0 / 5</span>
+      </div>
+
+      <p class="helper-text" data-i18n="contacts.subtitle">
+        Add up to 5 trusted family members or caregivers.
+      </p>
+
+      <div id="contacts-list" class="contacts-list" aria-live="polite"></div>
+
+      <button id="btn-show-add-contact" type="button" class="btn btn-primary" data-i18n="contacts.addBtn">
+        + Add Emergency Contact
+      </button>
+
+      <!-- Add / Edit Contact Form -->
+      <form id="contact-form" class="card form-stack hidden" novalidate>
+        <h2 id="contact-form-title" class="card-heading" data-i18n="contacts.formAddTitle">New Contact</h2>
+        <input type="hidden" id="contact-edit-id" value="">
+
+        <div class="form-group">
+          <label for="contact-name" data-i18n="contacts.nameLabel">Contact Name</label>
+          <input id="contact-name" type="text" required data-i18n-placeholder="contacts.namePh" placeholder="e.g., Priya (Daughter)">
+        </div>
+
+        <div class="form-group">
+          <label for="contact-phone" data-i18n="contacts.phoneLabel">Mobile Number (+91 India)</label>
+          <input id="contact-phone" type="tel" inputmode="tel" required placeholder="+91 98765 43210">
+          <p class="field-hint" data-i18n="contacts.phoneHint">Enter 10-digit Indian mobile number (+91 is added automatically).</p>
+        </div>
+
+        <div class="form-group">
+          <label for="contact-relation" data-i18n="contacts.relationLabel">Relationship</label>
+          <input id="contact-relation" type="text" data-i18n-placeholder="contacts.relationPh" placeholder="e.g., Daughter, Son, Neighbor">
+          <div class="chip-row" aria-label="Quick relationships">
+            <button type="button" class="chip-btn" data-rel-key="son" data-i18n="contacts.relSon">Son</button>
+            <button type="button" class="chip-btn" data-rel-key="daughter" data-i18n="contacts.relDaughter">Daughter</button>
+            <button type="button" class="chip-btn" data-rel-key="spouse" data-i18n="contacts.relSpouse">Spouse</button>
+            <button type="button" class="chip-btn" data-rel-key="neighbor" data-i18n="contacts.relNeighbor">Neighbor</button>
+          </div>
+        </div>
+
+        <div id="contact-form-error" class="status-box status-error hidden" role="alert">
+          <p id="contact-form-error-text" class="status-text"></p>
+        </div>
+
+        <div class="form-actions-2">
+          <button type="submit" class="btn btn-primary" data-i18n="contacts.saveBtn">Save Contact</button>
+          <button id="btn-cancel-contact" type="button" class="btn btn-secondary" data-i18n="common.cancel">Cancel</button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ==================== 5. SETTINGS SCREEN ==================== -->
+    <section id="screen-settings" class="screen hidden" aria-labelledby="settings-heading">
+      <h1 id="settings-heading" class="screen-title" data-i18n="settings.title">Settings</h1>
+
+      <!-- Language Setting -->
+      <div class="card setting-card">
+        <h2 class="card-heading" data-i18n="settings.languageTitle">Language</h2>
+        <div class="option-grid-3" role="group" aria-label="Choose language">
+          <button type="button" class="btn btn-option" data-setting-lang="en">English</button>
+          <button type="button" class="btn btn-option" data-setting-lang="kn">ಕನ್ನಡ</button>
+          <button type="button" class="btn btn-option" data-setting-lang="hi">हिन्दी</button>
+        </div>
+      </div>
+
+      <!-- Countdown Length -->
+      <div class="card setting-card">
+        <h2 class="card-heading" data-i18n="settings.countdownTitle">SOS Countdown Length</h2>
+        <p class="helper-text" data-i18n="settings.countdownHint">Time to cancel before SOS opens.</p>
+        <div class="option-grid-4" role="group" aria-label="Countdown seconds">
+          <button type="button" class="btn btn-option" data-countdown="3">3s</button>
+          <button type="button" class="btn btn-option" data-countdown="5">5s</button>
+          <button type="button" class="btn btn-option" data-countdown="8">8s</button>
+          <button type="button" class="btn btn-option" data-countdown="10">10s</button>
+        </div>
+      </div>
+
+      <!-- Test Mode -->
+      <div class="card setting-card">
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <h2 class="card-heading" data-i18n="settings.testModeTitle">Test Mode</h2>
+            <p class="helper-text" data-i18n="settings.testModeHint">Practice sending SOS. Messages will say TEST ALERT.</p>
+          </div>
+          <button id="btn-toggle-test-mode" type="button" class="btn btn-toggle" aria-pressed="false">OFF</button>
+        </div>
+      </div>
+
+      <!-- Voice Feedback -->
+      <div class="card setting-card">
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <h2 class="card-heading" data-i18n="settings.voiceTitle">Voice Feedback</h2>
+            <p class="helper-text" data-i18n="settings.voiceHint">Speaks alerts aloud for reassurance.</p>
+          </div>
+          <button id="btn-toggle-voice" type="button" class="btn btn-toggle" aria-pressed="true">ON</button>
+        </div>
+        <button id="btn-test-voice" type="button" class="btn btn-secondary mt-sm" data-i18n="settings.testVoiceBtn">Test Voice</button>
+      </div>
+
+      <!-- Privacy Note -->
+      <div class="card setting-card privacy-card">
+        <h2 class="card-heading" data-i18n="settings.privacyTitle">Your Privacy</h2>
+        <p data-i18n="common.privacyNote">
+          All your medical details and contacts stay strictly on this phone. Nothing is sent anywhere unless you tap Send.
+        </p>
+      </div>
+
+      <!-- Setup Wizard & Reset -->
+      <div class="form-stack">
+        <button id="btn-run-wizard" type="button" class="btn btn-secondary" data-i18n="settings.rerunWizard">Run Setup Guide Again</button>
+        <button id="btn-clear-data" type="button" class="btn btn-danger-outline" data-i18n="settings.clearData">Clear All Saved Data</button>
+      </div>
+
+      <p class="disclaimer-note" data-i18n="common.disclaimer">
+        HelpNow supports but does not replace calling 112.
+      </p>
+    </section>
+
+    <!-- ==================== 6. ONBOARDING WIZARD ==================== -->
+    <section id="screen-onboarding" class="screen hidden" aria-labelledby="onboarding-heading">
+      <div class="wizard-progress">
+        <span id="wizard-step-label" class="pill-badge">Step 1 of 3</span>
+      </div>
+
+      <!-- Step 1: Privacy & Your Details -->
+      <div id="wizard-step-1" class="wizard-step">
+        <h1 id="onboarding-heading" class="screen-title" data-i18n="wizard.step1Title">Welcome to HelpNow</h1>
+
+        <div class="card privacy-card">
+          <p class="bold-text" data-i18n="common.privacyNote">
+            All your medical details and contacts stay strictly on this phone. Nothing is sent anywhere unless you tap Send.
+          </p>
+          <p class="mt-xs" data-i18n="common.disclaimer">
+            HelpNow supports but does not replace calling 112.
+          </p>
+        </div>
+
+        <div class="form-stack mt-md">
+          <div class="form-group">
+            <label for="wiz-fullName" data-i18n="profile.fullName">Full Name</label>
+            <input id="wiz-fullName" type="text" autocomplete="name" data-i18n-placeholder="profile.fullNamePh" placeholder="e.g., Ramesh Rao">
+          </div>
+
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="wiz-age" data-i18n="profile.age">Age</label>
+              <input id="wiz-age" type="number" inputmode="numeric" min="1" max="125" placeholder="72">
+            </div>
+            <div class="form-group">
+              <label for="wiz-bloodGroup" data-i18n="profile.bloodGroup">Blood Group</label>
+              <select id="wiz-bloodGroup">
+                <option value="" data-i18n="profile.selectBlood">Select</option>
+                <option value="A+">A+</option>
+                <option value="A-">A-</option>
+                <option value="B+">B+</option>
+                <option value="B-">B-</option>
+                <option value="AB+">AB+</option>
+                <option value="AB-">AB-</option>
+                <option value="O+">O+</option>
+                <option value="O-">O-</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="wiz-conditions" data-i18n="profile.conditions">Medical Conditions</label>
+            <input id="wiz-conditions" type="text" data-i18n-placeholder="profile.conditionsPh" placeholder="e.g., Diabetes, High BP">
+          </div>
+        </div>
+
+        <div class="wizard-nav">
+          <button id="btn-wiz-1-next" type="button" class="btn btn-primary" data-i18n="wizard.next">Next</button>
+          <button id="btn-wiz-skip" type="button" class="btn btn-outline" data-i18n="wizard.skip">Skip Setup</button>
+        </div>
+      </div>
+
+      <!-- Step 2: Add Contacts -->
+      <div id="wizard-step-2" class="wizard-step hidden">
+        <h2 class="screen-title" data-i18n="wizard.step2Title">Add Emergency Contact</h2>
+        <p class="helper-text" data-i18n="wizard.step2Hint">Add at least one person who should receive your SOS alert.</p>
+
+        <div id="wiz-contacts-list" class="contacts-list"></div>
+
+        <form id="wiz-contact-form" class="card form-stack" novalidate>
+          <div class="form-group">
+            <label for="wiz-contact-name" data-i18n="contacts.nameLabel">Contact Name</label>
+            <input id="wiz-contact-name" type="text" data-i18n-placeholder="contacts.namePh" placeholder="e.g., Priya">
+          </div>
+          <div class="form-group">
+            <label for="wiz-contact-phone" data-i18n="contacts.phoneLabel">Mobile Number (+91 India)</label>
+            <input id="wiz-contact-phone" type="tel" inputmode="tel" placeholder="+91 98765 43210">
+          </div>
+          <div class="form-group">
+            <label for="wiz-contact-rel" data-i18n="contacts.relationLabel">Relationship</label>
+            <input id="wiz-contact-rel" type="text" data-i18n-placeholder="contacts.relationPh" placeholder="e.g., Daughter">
+          </div>
+          <div id="wiz-contact-error" class="status-box status-error hidden" role="alert">
+            <p id="wiz-contact-error-text" class="status-text"></p>
+          </div>
+          <button type="submit" class="btn btn-secondary" data-i18n="wizard.addContactBtn">Add Contact</button>
+        </form>
+
+        <div class="wizard-nav">
+          <button id="btn-wiz-2-next" type="button" class="btn btn-primary" data-i18n="wizard.next">Next</button>
+          <button id="btn-wiz-2-back" type="button" class="btn btn-outline" data-i18n="common.back">Back</button>
+        </div>
+      </div>
+
+      <!-- Step 3: Test the SOS -->
+      <div id="wizard-step-3" class="wizard-step hidden">
+        <h2 class="screen-title" data-i18n="wizard.step3Title">Try a Safe Test SOS</h2>
+        <div class="card">
+          <p data-i18n="wizard.step3Hint">
+            When you press the red SOS button, HelpNow waits 5 seconds so you can cancel if pressed by mistake, then prepares your location and medical info to send via WhatsApp or SMS.
+          </p>
+        </div>
+
+        <div class="wizard-nav">
+          <button id="btn-wiz-test-sos" type="button" class="btn btn-call-112" data-i18n="wizard.tryTestSos">Try Test SOS Now</button>
+          <button id="btn-wiz-finish" type="button" class="btn btn-primary" data-i18n="wizard.finishBtn">Finish &amp; Go to Home</button>
+          <button id="btn-wiz-3-back" type="button" class="btn btn-outline" data-i18n="common.back">Back</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Accessible Confirmation Dialog -->
+  <div id="confirm-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title">
+    <div class="modal-box">
+      <h2 id="confirm-modal-title" class="modal-title" data-i18n="common.confirmTitle">Please Confirm</h2>
+      <p id="confirm-modal-message" class="modal-message"></p>
+      <div class="form-actions-2">
+        <button id="btn-modal-confirm" type="button" class="btn btn-danger" data-i18n="common.yesConfirm">Yes</button>
+        <button id="btn-modal-cancel" type="button" class="btn btn-secondary" data-i18n="common.cancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
